@@ -23,6 +23,8 @@ func main() {
 		w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("POST /api/register", handleRegister)
+	mux.HandleFunc("POST /api/login", handleLogin)
+	mux.HandleFunc("GET /api/me", handleMe)
 
 	log.Printf("listening on http://localhost%s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
