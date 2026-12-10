@@ -139,3 +139,29 @@ func handleMe(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"username": username})
 }
+
+func handleLogout(w http.ResponseWriter, r *http.Request) {
+	if _, _, ok := currentUser(r); !ok {
+		writeError(w, http.StatusUnauthorized, "not logged in")
+		return
+	}
+	// FLAW 4: A07 Identification and Authentication Failures. Logout only expires
+	// the browser cookie. The session row stays in the database, so a copied or
+	// stolen token keeps working after the user has logged out.
+	// FIX 4: delete the session on the server. Uncomment:
+	// c, _ := r.Cookie("session")
+	// if _, err := db.Exec("DELETE FROM sessions WHERE token = ?", c.Value); err != nil {
+	// 	log.Printf("logout: %v", err)
+	// 	writeError(w, http.StatusInternalServerError, "could not log out")
+	// 	return
+	// }
+	http.SetCookie(w, &http.Cookie{
+		Name:     "session",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
