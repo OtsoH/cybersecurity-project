@@ -7,7 +7,10 @@ import (
 	"net/http"
 )
 
-const addr = ":8080"
+const (
+	addr    = ":8080"
+	distDir = "../frontend/dist"
+)
 
 var db *sql.DB
 
@@ -30,6 +33,7 @@ func main() {
 	mux.HandleFunc("POST /api/notes", handleCreateNote)
 	mux.HandleFunc("GET /api/notes/{id}", handleGetNote)
 	mux.HandleFunc("DELETE /api/notes/{id}", handleDeleteNote)
+	mux.Handle("/", http.FileServer(http.Dir(distDir)))
 
 	log.Printf("listening on http://localhost%s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
