@@ -1,9 +1,11 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 )
 
 var _ = fmt.Sprintf // keeps the import so FIX 3 compiles
@@ -72,4 +74,58 @@ func handleCreateNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, n)
+}
+
+func handleGetNote(w http.ResponseWriter, r *http.Request) {
+	userID, _, ok := currentUser(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "not logged in")
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "note not found")
+		return
+	}
+	var n note
+	// FLAW 1: A01 Broken Access Control. The note is loaded by id only, so any
+	// logged-in user can read any other user's note by changing the id.
+	err = db.QueryRow("SELECT id, title, body, created_at FROM notes WHERE id = ?", id).Scan(&n.ID, &n.Title, &n.Body, &n.CreatedAt)
+	_ = userID // the FLAW query ignores the owner, so userID is otherwise unused
+	// FIX 1: also match the owner. Comment out the two FLAW lines above and uncomment:
+	// err = db.QueryRow("SELECT id, title, body, created_at FROM notes WHERE id = ? AND user_id = ?", id, userID).Scan(&n.ID, &n.Title, &n.Body, &n.CreatedAt)
+	if err == sql.ErrNoRows {
+		writeError(w, http.StatusNotFound, "note not found")
+		return
+	}
+	if err != nil {
+		log.Printf("get note: %v", err)
+		writeError(w, http.StatusInternalServerError, "could not load note")
+		return
+	}
+	writeJSON(w, http.StatusOK, n)
+}
+
+func handleDeleteNote(w http.ResponseWriter, r *http.Request) {
+	userID, _, ok := currentUser(r)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "not logged in")
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "note not found")
+		return
+	}
+	res, err := db.Exec("DELETE FROM notes WHERE id = ? AND user_id = ?", id, userID)
+	if err != nil {
+		log.Printf("delete note: %v", err)
+		writeError(w, http.StatusInternalServerError, "could not delete note")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		writeError(w, http.StatusNotFound, "note not found")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

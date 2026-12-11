@@ -28,6 +28,8 @@ func main() {
 	mux.HandleFunc("POST /api/logout", handleLogout)
 	mux.HandleFunc("GET /api/notes", handleListNotes)
 	mux.HandleFunc("POST /api/notes", handleCreateNote)
+	mux.HandleFunc("GET /api/notes/{id}", handleGetNote)
+	mux.HandleFunc("DELETE /api/notes/{id}", handleDeleteNote)
 
 	log.Printf("listening on http://localhost%s", addr)
 	log.Fatal(http.ListenAndServe(addr, mux))
