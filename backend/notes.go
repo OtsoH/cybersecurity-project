@@ -1,9 +1,12 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 )
+
+var _ = fmt.Sprintf // keeps the import so FIX 3 compiles
 
 type note struct {
 	ID        int64  `json:"id"`
@@ -18,7 +21,13 @@ func handleListNotes(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "not logged in")
 		return
 	}
-	rows, err := db.Query("SELECT id, title, body, created_at FROM notes WHERE user_id = ? ORDER BY id DESC", userID)
+	q := r.URL.Query().Get("q")
+	// FLAW 3: A03 Injection. User input is concatenated into SQL, so
+	// q = "' OR 1=1 --" returns every user's notes.
+	query := fmt.Sprintf("SELECT id, title, body, created_at FROM notes WHERE user_id = %d AND title LIKE '%%%s%%' ORDER BY id DESC", userID, q)
+	rows, err := db.Query(query)
+	// FIX 3: use a parameterized query. Comment out the two FLAW lines above and uncomment:
+	// rows, err := db.Query("SELECT id, title, body, created_at FROM notes WHERE user_id = ? AND title LIKE ? ORDER BY id DESC", userID, "%"+q+"%")
 	if err != nil {
 		log.Printf("list notes: %v", err)
 		writeError(w, http.StatusInternalServerError, "could not load notes")
