@@ -27,22 +27,51 @@ export default function App() {
       <p>
         Logged in as {user} <button onClick={logout}>Log out</button>
       </p>
-      <Notes />
+      {noteId ? <NoteView id={noteId} /> : <Notes />}
     </>
   )
 }
 
+const noteId = new URLSearchParams(window.location.search).get('note')
+
 type Note = { id: number; title: string; body: string; created_at: string }
+
+function NoteView({ id }: { id: string }) {
+  const [note, setNote] = useState<Note | null | undefined>(undefined)
+
+  useEffect(() => {
+    api<Note>(`/api/notes/${encodeURIComponent(id)}`)
+      .then(setNote)
+      .catch(() => setNote(null))
+  }, [id])
+
+  return (
+    <>
+      <p>
+        <a href="/">Back</a>
+      </p>
+      {note === null && <p>Note not found</p>}
+      {note && (
+        <>
+          <h2>{note.title}</h2>
+          <p>{note.created_at}</p>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{note.body}</p>
+        </>
+      )}
+    </>
+  )
+}
 
 function Notes() {
   const [notes, setNotes] = useState<Note[]>([])
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [message, setMessage] = useState('')
+  const [q, setQ] = useState('')
 
   async function load() {
     try {
-      setNotes(await api<Note[]>('/api/notes'))
+      setNotes(await api<Note[]>(`/api/notes?q=${encodeURIComponent(q)}`))
     } catch (err) {
       setMessage((err as Error).message)
     }
@@ -65,6 +94,11 @@ function Notes() {
     } catch (err) {
       setMessage((err as Error).message)
     }
+  }
+
+  function search(e: SubmitEvent) {
+    e.preventDefault()
+    load()
   }
 
   async function remove(id: number) {
@@ -97,10 +131,18 @@ function Notes() {
         </p>
       </form>
       {message && <p>{message}</p>}
+      <form onSubmit={search}>
+        <p>
+          <label>
+            Search <input value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>{' '}
+          <button type="submit">Search</button>
+        </p>
+      </form>
       <ul>
         {notes.map((n) => (
           <li key={n.id}>
-            {n.title} <button onClick={() => remove(n.id)}>Delete</button>
+            <a href={`?note=${n.id}`}>{n.title}</a> <button onClick={() => remove(n.id)}>Delete</button>
           </li>
         ))}
       </ul>
